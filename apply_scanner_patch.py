@@ -123,7 +123,7 @@ replacement = r"""
     ).then((result) => result == null ? null : File(result.path));
   }
 
-  Future<List<int>> _fallbackColorEnhancement(List<int> bytes) async {
+  Future<Uint8List> _fallbackColorEnhancement(Uint8List bytes) async {
     final decoded = img.decodeImage(bytes);
     if (decoded == null) return bytes;
     final oriented = img.bakeOrientation(decoded);
