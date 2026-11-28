@@ -43,6 +43,9 @@ jobs:
           test -f workspace/scanner_dsh/pubspec.yaml
           test -f workspace/scanner_dsh/lib/main.dart
 
+      - name: Apply offline OpenCV scanner update
+        run: python3 apply_scanner_patch.py workspace/scanner_dsh
+
       - name: Generate Android project files
         working-directory: workspace/scanner_dsh
         run: flutter create --project-name scanner_dsh --org com.sharfeid --platforms=android .
