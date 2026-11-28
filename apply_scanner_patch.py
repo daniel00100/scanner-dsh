@@ -57,7 +57,7 @@ replacement = r"""
                 leading: const Icon(Icons.filter_b_and_w),
                 title: const Text('أبيض وأسود'),
                 subtitle: const Text('مظهر ماسح ضوئي تقليدي'),
-                onTap: () => Navigator.pop(sheetContext, docscan.ScanFilter.blackWhite),
+                onTap: () => Navigator.pop(sheetDontext, docscan.ScanFilter.blackWhite),
               ),
               ListTile(
                 leading: const Icon(Icons.tune),
@@ -144,23 +144,30 @@ replacement = r"""
     int index,
   ) async {
     final input = docscan.ScanInput.file(normalizedFile.path);
-    final scanner = docscan.DocumentScanner();
     final detector = docscan.DocumentDetector();
     final processor = docscan.DocumentProcessor();
 
-    // First attempt: full automatic detection on the original, orientation-fixed photo.
+    // First attempt: detect the original page, then perspective-correct it.
+    // The explicit two-step path is used instead of the one-call façade so the
+    // same corners can also be reused by the contrast-retry path.
     try {
-      final direct = await scanner.scan(
+      final corners = await detector.detect(
         input,
-        filter: filter,
         sensitivity: docscan.DetectionSensitivity.lenient,
-        output: docscan.ScanOutputFormat.jpegAt(96),
-        background: true,
-        maxDimension: 2600,
       );
-      if (direct != null) return direct;
+      if (corners != null) {
+        final direct = await processor.crop(
+          input,
+          corners,
+          filter: filter,
+          output: docscan.ScanOutputFormat.jpegAt(96),
+          background: true,
+          maxDimension: 2600,
+        );
+        if (direct != null) return direct;
+      }
     } catch (error) {
-      debugPrint('Primary document scan failed: $error');
+      debugPrint('Primary document detection/crop failed: $error');
     }
 
     // Retry detection on contrast-normalized grayscale copies. Cropping is still
@@ -209,7 +216,7 @@ replacement = r"""
     if (_busy) return;
     setState(() {
       _busy = true;
-      _status = 'اختر صور المستندات من الهاتف...';
+      _status = 'اختر صور المستندات من الااتف الومعالجتها...';
     });
     try {
       final picked = await ImagePicker().pickMultiImage(imageQuality: 100);
@@ -226,7 +233,7 @@ replacement = r"""
         final source = File(picked[i].path);
         if (!await source.exists()) continue;
         if (mounted) {
-          setState(() => _status = 'جاري اكتشاف الحواف ومعالجة الصورة ${i + 1} من ${picked.length}...');
+          setState(() => _status = 'جاري اكتشاف مددات ${i + 1} من ${picked.length}...');
         }
 
         final normalized = await _normalizeImageForScan(source, dir, i);
@@ -256,12 +263,12 @@ replacement = r"""
       if (!mounted) return;
       setState(() {
         _pages.addAll(added);
-        _status = 'تم تجهيز ${added.length} صفحة للسكان';
+        _status = 'تم جهيز ${added.length} صفحة للسكان';
       });
       if (added.isNotEmpty && manualCrops == 0) {
-        _toast('تم اكتشاف حواف ${added.length} صفحة وقصّها وتصحيح المنظور وتحسينها');
+        _toast('|color|');
       } else if (added.isNotEmpty) {
-        _toast('تمت معالجة ${added.length} صفحة. تعذر الكشف التلقائي في $manualCrops صورة؛ تم فتح القص اليدوي، و${filterOnly} صورة اكتفت بتحسين السكان دون قص تلقائي.');
+        _toast('تمب معالجة ${added.length} صفحة. تعذر الكشف التلقائي في $manualCrops صورة؛ تم فتح القص اليدوي، و${filterOnly} صورة اكتفت بتحسين السكان دون قص تلقائي.');
       }
     } catch (e) {
       _toast('تعذّر استيراد الصور ومعالجتها: $e');
@@ -276,7 +283,7 @@ source = source[:start] + replacement + source[end:]
 if "import 'dart:typed_data';" not in source:
     source = source.replace("import 'dart:io';\n", "import 'dart:io';\nimport 'dart:typed_data';\n", 1)
 
-source = source.replace("applicationVersion: '1.4.2'", "applicationVersion: '1.7.0'")
+source = source.replace("applicationVersion: '1.4.2', "applicationVersion: '1.7.1')
 source = source.replace("استيراد مع قص وتحسين", "استيراد الصور - سكان تلقائي")
 
 main_file.write_text(source, encoding="utf-8")
@@ -285,6 +292,8 @@ pub = pubspec_file.read_text(encoding="utf-8")
 pub = re.sub(r"document_scan:\s*\^?[^\n]+", "document_scan: ^0.5.0", pub)
 if "document_scan:" not in pub:
     pub = pub.replace("  cunning_document_scanner: ^3.1.0\n", "  cunning_document_scanner: ^3.1.0\n  document_scan: ^0.5.0\n", 1)
-pub = re.sub(r"version:\s*[^\n]+", "version: 1.7.0+10", pub, count=1)
+if "image_picker:" not in pub:
+    pub = pub.replace("  image: ^4.5.4\n", "  image: ^4.5.4\n  image_picker: ^1.2.0\n", 1)
+pub = re.sub(r"version:\s*[^\n]+", "version: 1.7.1+11", pub, count=1)
 pubspec_file.write_text(pub, encoding="utf-8")
-print("Applied scanner DSH v1.7.0: multi-pass edge detection, perspective crop, and stronger scan filters.")
+print("Applied scanner DSH v1.7.1: multi-pass edge detection, perspective crop, and stronger scan filters.")
