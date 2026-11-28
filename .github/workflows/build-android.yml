@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]
     paths:
-      - "scanner-source.part*.b64"
+      - "scanner-source-v2.part*.b64"
       - ".github/workflows/build-android.yml"
 
 permissions:
@@ -30,9 +30,9 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Reconstruct and validate source archive
+      - name: Reconstruct and validate updated source archive
         run: |
-          cat scanner-source.part*.b64 | base64 --decode > scanner_DSH_flutter_source.zip
+          cat scanner-source-v2.part*.b64 | base64 --decode > scanner_DSH_flutter_source.zip
           unzip -tq scanner_DSH_flutter_source.zip
 
       - name: Extract Flutter project
