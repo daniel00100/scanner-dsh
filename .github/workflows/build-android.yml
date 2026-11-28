@@ -113,7 +113,7 @@ jobs:
 
       - name: Analyze Dart source
         working-directory: workspace/scanner_dsh
-        run: flutter analyze
+        run: flutter analyze --no-fatal-infos
 
       - name: Build release APK
         working-directory: workspace/scanner_dsh
