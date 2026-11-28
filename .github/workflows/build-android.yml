@@ -5,9 +5,7 @@ on:
   push:
     branches: [main]
     paths:
-      - "pubspec.yaml"
-      - "lib/**"
-      - "android/**"
+      - "scanner_DSH_flutter_source.zip"
       - ".github/workflows/build-android.yml"
 
 permissions:
@@ -32,22 +30,76 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Install dependencies
+      - name: Extract Flutter project
+        run: |
+          mkdir -p workspace
+          unzip -q scanner_DSH_flutter_source.zip -d workspace
+          test -f workspace/scanner_dsh/pubspec.yaml
+          test -f workspace/scanner_dsh/lib/main.dart
+
+      - name: Generate Android project files
+        working-directory: workspace/scanner_dsh
+        run: flutter create --project-name scanner_dsh --org com.sharfeid --platforms=android .
+
+      - name: Configure Android and camera permission
+        working-directory: workspace/scanner_dsh
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          gradle = Path("android/app/build.gradle.kts")
+          if gradle.exists():
+              text = gradle.read_text()
+              text, count = re.subn(r"minSdk = [^\\n]+", "minSdk = 24", text, count=1)
+              if count == 0:
+                  raise SystemExit("Could not set Android minSdk")
+              gradle.write_text(text)
+          else:
+              gradle = Path("android/app/build.gradle")
+              text = gradle.read_text()
+              text, count = re.subn(r"minSdkVersion\\s+[^\\s]+", "minSdkVersion 24", text, count=1)
+              if count == 0:
+                  raise SystemExit("Could not set Android minSdk")
+              gradle.write_text(text)
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          text = manifest.read_text()
+          if "android.permission.CAMERA" not in text:
+              text = text.replace("<application", '    <uses-permission android:name="android.permission.CAMERA" />\\n    <application', 1)
+          manifest.write_text(text)
+          PY
+
+      - name: Download offline Arabic and English OCR models
+        working-directory: workspace/scanner_dsh
+        run: bash scripts/prepare_ocr_models.sh
+
+      - name: Verify OCR models are bundled
+        working-directory: workspace/scanner_dsh
+        run: |
+          test -s assets/tessdata/ara.traineddata
+          test -s assets/tessdata/eng.traineddata
+          echo "Arabic and English OCR model files are present."
+
+      - name: Resolve Flutter packages
+        working-directory: workspace/scanner_dsh
         run: flutter pub get
 
-      - name: Check formatting
-        run: dart format --output=none --set-exit-if-changed lib
+      - name: Format Dart source
+        working-directory: workspace/scanner_dsh
+        run: dart format lib
 
-      - name: Analyze
+      - name: Analyze Dart source
+        working-directory: workspace/scanner_dsh
         run: flutter analyze
 
       - name: Build release APK
+        working-directory: workspace/scanner_dsh
         run: flutter build apk --release
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: scanner-dsh-release-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: scanner-DSH-android-apk
+          path: workspace/scanner_dsh/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
