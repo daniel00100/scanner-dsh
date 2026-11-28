@@ -8,6 +8,7 @@ main_file = root / "lib" / "main.dart"
 pubspec_file = root / "pubspec.yaml"
 source = main_file.read_text(encoding="utf-8")
 
+# Add scanner dependencies to the app source exactly once.
 if "import 'package:document_scan/document_scan.dart' as docscan;" not in source:
     source = source.replace(
         "import 'package:image/image.dart' as img;\n",
@@ -43,20 +44,26 @@ replacement = r"""
               ListTile(
                 leading: const Icon(Icons.auto_awesome, color: Color(0xFF1769D2)),
                 title: const Text('سكان ألوان محسّن'),
-                subtitle: const Text('قص تلقائي، خلفية أنظف، ألوان أوضح مع الحفاظ على الأختام'),
-                onTap: () => Navigator.pop(sheetContext, docscan.ScanFilter.none),
+                subtitle: const Text('ينظف الخلفية ويحسن وضوح الورقة مع الحفاظ على ألوان الأختام والشعارات'),
+                onTap: () => Navigator.pop(sheetContext, docscan.ScanFilter.magicColor),
               ),
               ListTile(
                 leading: const Icon(Icons.description_outlined),
                 title: const Text('رمادي واضح'),
-                subtitle: const Text('تباين أعلى وخلفية أنظف للنصوص'),
+                subtitle: const Text('خلفية أنظف وتباين أعلى للنصوص'),
                 onTap: () => Navigator.pop(sheetContext, docscan.ScanFilter.enhance),
               ),
               ListTile(
                 leading: const Icon(Icons.filter_b_and_w),
                 title: const Text('أبيض وأسود'),
                 subtitle: const Text('مظهر ماسح ضوئي تقليدي'),
-                onTap: () => Navigator.pop(sheetContext, docscan.ScanFilter.blackWhite),
+                onTap: () => Navigator.pop(sheetDontext, docscan.ScanFilter.blackWhite),
+              ),
+              ListTile(
+                leading: const Icon(Icons.tune),
+                title: const Text('توضيح النصوص'),
+                subtitle: const Text('زيادة حدّة الحروف والتفاصيل'),
+                onTap: () => Navigator.pop(sheetContext, docscan.ScanFilter.sharpen),
               ),
               const SizedBox(height: 8),
             ],
@@ -64,14 +71,45 @@ replacement = r"""
         ),
       ),
     );
-    return selected ?? docscan.ScanFilter.none;
+    return selected ?? docscan.ScanFilter.magicColor;
+  }
+
+  Future<File> _normalizeImageForScan(File source, Directory dir, int index) async {
+    try {
+      final bytes = await source.readAsBytes();
+      final decoded = img.decodeImage(bytes);
+      if (decoded == null) return source;
+      // Bake EXIF orientation before passing the still image to native detection.
+      final oriented = img.bakeOrientation(decoded);
+      final target = File('${dir.path}/scan_input_${DateTime.now().microsecondsSinceEpoch}_$index.jpg');
+      await target.writeAsBytes(img.encodeJpg(oriented, quality: 97), flush: true);
+      return target;
+    } catch (error) {
+      debugPrint('Image normalization failed: $error');
+      return source;
+    }
+  }
+
+  Future<File?> _makeDetectionCopy(File source, Directory dir, int index, double contrast) async {
+    try {
+      final decoded = img.decodeImage(await source.readAsBytes());
+      if (decoded == null) return null;
+      var candidate = img.grayscale(decoded);
+      candidate = img.adjustColor(candidate, contrast: contrast, brightness: 1.04);
+      final target = File('${dir.path}/detect_${DateTime.now().microsecondsSinceEpoch}_${index}_${(contrast * 100).round()}.jpg');
+      await target.writeAsBytes(img.encodeJpg(candidate, quality: 92), flush: true);
+      return target;
+    } catch (error) {
+      debugPrint('Detection image preparation failed: $error');
+      return null;
+    }
   }
 
   Future<File?> _manualCropFallback(File source) async {
-    final cropped = await ImageCropper().cropImage(
+    return ImageCropper().cropImage(
       sourcePath: source.path,
       compressFormat: ImageCompressFormat.jpg,
-      compressQuality: 96,
+      compressQuality: 97,
       uiSettings: [
         AndroidUiSettings(
           toolbarTitle: 'حدد حواف الورقة',
@@ -82,22 +120,89 @@ replacement = r"""
         ),
         IOSUiSettings(title: 'حدد حواف الورقة', doneButtonTitle: 'حفظ', cancelButtonTitle: 'إلغاء'),
       ],
-    );
-    return cropped == null ? null : File(cropped.path);
+    ).then((result) => result == null ? null : File(result.path));
   }
 
-  Future<List<int>> _enhanceColorScan(List<int> bytes) async {
+  Future<List<int>> _fallbackColorEnhancement(List<int> bytes) async {
     final decoded = img.decodeImage(bytes);
     if (decoded == null) return bytes;
-    // Mild color-preserving cleanup: lift paper brightness, improve contrast,
-    // retain stamp/logo hues, and avoid converting the page to grayscale.
+    final oriented = img.bakeOrientation(decoded);
+    // A more visible but still natural scan treatment for fallback pages.
     final enhanced = img.adjustColor(
-      decoded,
-      contrast: 1.10,
-      brightness: 1.025,
-      saturation: 1.06,
+      oriented,
+      contrast: 1.20,
+      brightness: 1.045,
+      saturation: 1.08,
     );
-    return img.encodeJpg(enhanced, quality: 95);
+    return img.encodeJpg(enhanced, quality: 96);
+  }
+
+  Future<docscan.ScannedDocument?> _scanWithRetries(
+    File normalizedFile,
+    docscan.ScanFilter filter,
+    Directory dir,
+    int index,
+  ) async {
+    final input = docscan.ScanInput.file(normalizedFile.path);
+    final scanner = docscan.DocumentScanner();
+    final detector = docscan.DocumentDetector();
+    final processor = docscan.DocumentProcessor();
+
+    // First attempt: full automatic detection on the original, orientation-fixed photo.
+    try {
+      final direct = await scanner.scan(
+        input,
+        filter: filter,
+        sensitivity: docscan.DetectionSensitivity.lenient,
+        output: docscan.ScanOutputFormat.jpegAt(96),
+        background: true,
+        maxDimension: 2600,
+      );
+      if (direct != null) return direct;
+    } catch (error) {
+      debugPrint('Primary document scan failed: $error');
+    }
+
+    // Retry detection on contrast-normalized grayscale copies. Cropping is still
+    // applied to the original color image, so stamps and logos retain their color.
+    for (final contrast in <double>[1.25, 1.55, 1.85]) {
+      final candidate = await _makeDetectionCopy(normalizedFile, dir, index, contrast);
+      if (candidate == null) continue;
+      try {
+        final corners = await detector.detect(
+          docscan.ScanInput.file(candidate.path),
+          sensitivity: docscan.DetectionSensitivity.lenient,
+        );
+        if (corners == null) continue;
+        final cropped = await processor.crop(
+          input,
+          corners,
+          filter: filter,
+          output: docscan.ScanOutputFormat.jpegAt(96),
+          maxDimension: 2600,
+          background: true,
+        );
+        if (cropped != null) return cropped;
+      } catch (error) {
+        debugPrint('Contrast retry ($contrast) failed: $error');
+      }
+    }
+    return null;
+  }
+
+  Future<Uint8List> _filterWholeImage(File source, docscan.ScanFilter filter) async {
+    try {
+      final result = await docscan.DocumentProcessor().applyFilter(
+        docscan.ScanInput.file(source.path),
+        filter,
+        output: docscan.ScanOutputFormat.jpegAt(96),
+        background: true,
+      );
+      if (result != null) return Uint8List.fromList(result.bytes);
+    } catch (error) {
+      debugPrint('Whole-image filter failed: $error');
+    }
+    return Uint8List.fromList(await _fallbackColorEnhancement(await source.readAsBytes()));
   }
 
   Future<void> _addImages() async {
@@ -112,56 +217,40 @@ replacement = r"""
 
       final filter = await _chooseScanFilter();
       if (!mounted) return;
-
       final dir = await _scanDirectory();
-      final detector = docscan.DocumentScanner();
       final added = <ScanPage>[];
-      var manualFallbacks = 0;
-      var skipped = 0;
+      var manualCrops = 0;
+      var filterOnly = 0;
 
       for (var i = 0; i < picked.length; i++) {
         final source = File(picked[i].path);
         if (!await source.exists()) continue;
-
-        docscan.ScannedDocument? scanned;
-        try {
-          scanned = await detector.scan(
-            docscan.ScanInput.file(source.path),
-            filter: filter,
-            sensitivity: docscan.DetectionSensitivity.lenient,
-            output: docscan.ScanOutputFormat.jpegAt(96),
-          );
-        } catch (error) {
-          debugPrint('Automatic page detection failed: $error');
-          scanned = null;
+        if (mounted) {
+          setState(() => _status = 'جاري اكتشاف الحواف ومعالجة الصورة ${i + 1} من ${picked.length}...');
         }
 
-        List<int>? outputBytes;
+        final normalized = await _normalizeImageForScan(source, dir, i);
+        final scanned = await _scanWithRetries(normalized, filter, dir, i);
+        Uint8List outputBytes;
+
         if (scanned != null) {
-          outputBytes = scanned.bytes;
+          outputBytes = Uint8List.fromList(scanned.bytes);
         } else {
-          // Never silently report a successful automatic scan when the
-          // detector failed. Ask the user to mark the page boundary manually.
-          manualFallbacks++;
-          final manuallyCropped = await _manualCropFallback(source);
-          if (manuallyCropped == null) {
-            skipped++;
-            continue;
+          // Last resort: offer a manual border selection. If the user skips it,
+          // still apply the requested scan filter instead of inserting the raw photo.
+          manualCrops++;
+          final manuallyCropped = await _manualCropFallback(normalized);
+          if (manuallyCropped != null) {
+            outputBytes = await _filterWholeImage(manuallyCropped, filter);
+          } else {
+            filterOnly++;
+            outputBytes = await _filterWholeImage(normalized, filter);
           }
-          outputBytes = await manuallyCropped.readAsBytes();
-        }
-
-        if (filter == docscan.ScanFilter.none) {
-          outputBytes = await _enhanceColorScan(outputBytes);
         }
 
         final target = File('${dir.path}/scan_${DateTime.now().microsecondsSinceEpoch}_$i.jpg');
         await target.writeAsBytes(outputBytes, flush: true);
         added.add(ScanPage(target));
-
-        if (mounted) {
-          setState(() => _status = 'جاري معالجة الصورة ${i + 1} من ${picked.length}...');
-        }
       }
 
       if (!mounted) return;
@@ -169,11 +258,10 @@ replacement = r"""
         _pages.addAll(added);
         _status = 'تم تجهيز ${added.length} صفحة للسكان';
       });
-
-      if (manualFallbacks > 0) {
-        _toast('تم قص ${added.length} صفحة. احتاجت ${manualFallbacks} صورة لتحديد الحواف يدوياً، وتم تجاوز ${skipped} صورة.');
+      if (added.isNotEmpty && manualCrops == 0) {
+        _toast('تم اكتشاف حواف ${added.length} صفحة وقصّها وتصحيح المنظور وتحسينها');
       } else if (added.isNotEmpty) {
-        _toast('تم اكتشاف الحواف وقص ${added.length} صفحة وتحسينها كالسكان');
+        _toast('تمت معالجة ${added.length} صفحة. تعذر الكشف التلقائي في $manualCrops صورة؛ تم فتح القص اليدوي، و${filterOnly} صورة اكتفت بتحسين السكان دون قص تلقائي.');
       }
     } catch (e) {
       _toast('تعذّر استيراد الصور ومعالجتها: $e');
@@ -183,16 +271,20 @@ replacement = r"""
   }
 """
 source = source[:start] + replacement + source[end:]
+
+# Ensure dart:typed_data is available for Uint8List.
+if "import 'dart:typed_data';" not in source:
+    source = source.replace("import 'dart:io';\n", "import 'dart:io';\nimport 'dart:typed_data';\n", 1)
+
+source = source.replace("applicationVersion: '1.4.2'", "applicationVersion: '1.7.0'")
+source = source.replace("استيراد مع قص وتحسين", "استيراد الصور - سكان تلقائي")
+
 main_file.write_text(source, encoding="utf-8")
 
 pub = pubspec_file.read_text(encoding="utf-8")
-pub = re.sub(r"document_scan:\s*\^0\.2\.3", "document_scan: ^0.5.0", pub)
+pub = re.sub(r"document_scan:\s*\^?[^\n]+", "document_scan: ^0.5.0", pub)
 if "document_scan:" not in pub:
-    pub = pub.replace(
-        "  cunning_document_scanner: ^3.1.0\n",
-        "  cunning_document_scanner: ^3.1.0\n  document_scan: ^0.5.0\n",
-        1,
-    )
-pub = re.sub(r"version:\s*[^\n]+", "version: 1.6.0+9", pub, count=1)
+    pub = pub.replace("  cunning_document_scanner: ^3.1.0\n", "  cunning_document_scanner: ^3.1.0\n  document_scan: ^0.5.0\n", 1)
+pub = re.sub(r"version:\s*[^\n]+", "version: 1.7.0+10", pub, count=1)
 pubspec_file.write_text(pub, encoding="utf-8")
-print("Applied scanner DSH v1.6.0 scan and image-processing update.")
+print("Applied scanner DSH v1.7.0: multi-pass edge detection, perspective crop, and stronger scan filters.")
