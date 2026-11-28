@@ -39,8 +39,8 @@ replacement = r"""  Future<docscan.ScanFilter> _chooseScanFilter() async {
               ),
               ListTile(
                 leading: const Icon(Icons.auto_awesome, color: Color(0xFF1769D2)),
-                title: const Text('أبيض وأسود ذكي'),
-                subtitle: const Text('يزيل أثر الظلال ويبرز النصوص'),
+                title: const Text('تحسين ذكي بالألوان'),
+                subtitle: const Text('ينظف خلفية الورقة ويحافظ على الألوان'),
                 onTap: () => Navigator.pop(sheetContext, docscan.ScanFilter.magicColor),
               ),
               ListTile(
@@ -51,8 +51,8 @@ replacement = r"""  Future<docscan.ScanFilter> _chooseScanFilter() async {
               ),
               ListTile(
                 leading: const Icon(Icons.filter_b_and_w),
-                title: const Text('تحسين تباين قوي'),
-                subtitle: const Text('وضوح أعلى للنصوص في الإضاءة الجيدة'),
+                title: const Text('أبيض وأسود'),
+                subtitle: const Text('نص أسود وخلفية بيضاء بطابع السكان التقليدي'),
                 onTap: () => Navigator.pop(sheetContext, docscan.ScanFilter.blackWhite),
               ),
               ListTile(
