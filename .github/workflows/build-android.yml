@@ -83,7 +83,7 @@ jobs:
               text = gradle.read_text()
               text, app_count = re.subn(
                   r'applicationId\s*=\s*"[^"]+"',
-                  'applicationId = "com.sharfeid.scanner_dsh_fixed"',
+                  'applicationId = "com.sharfeid.scanner_dsh_v150"',
                   text,
                   count=1,
               )
@@ -91,7 +91,7 @@ jobs:
               text = gradle.read_text()
               text, app_count = re.subn(
                   r'applicationId\s+"[^"]+"',
-                  'applicationId "com.sharfeid.scanner_dsh_fixed"',
+                  'applicationId "com.sharfeid.scanner_dsh_v150"',
                   text,
                   count=1,
               )
@@ -103,7 +103,7 @@ jobs:
           text = manifest.read_text()
           text, label_count = re.subn(
               r'android:label="[^"]+"',
-              'android:label="scanner DSH - Fixed"',
+              'android:label="scanner DSH 1.5.0"',
               text,
               count=1,
           )
