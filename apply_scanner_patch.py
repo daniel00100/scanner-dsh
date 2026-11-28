@@ -39,26 +39,26 @@ replacement = r"""  Future<docscan.ScanFilter> _chooseScanFilter() async {
               ),
               ListTile(
                 leading: const Icon(Icons.auto_awesome, color: Color(0xFF1769D2)),
-                title: const Text('تحسين تلقائي بالألوان'),
-                subtitle: const Text('يحافظ على الأختام والشعارات والألوان'),
+                title: const Text('أبيض وأسود ذكي'),
+                subtitle: const Text('يزيل أثر الظلال ويبرز النصوص'),
                 onTap: () => Navigator.pop(sheetContext, docscan.ScanFilter.magicColor),
               ),
               ListTile(
                 leading: const Icon(Icons.description_outlined),
-                title: const Text('مستند رمادي واضح'),
-                subtitle: const Text('خلفية أنظف وتباين أعلى للنصوص'),
+                title: const Text('مستند رمادي محسّن'),
+                subtitle: const Text('تباين أوضح مع درجات رمادية طبيعية'),
                 onTap: () => Navigator.pop(sheetContext, docscan.ScanFilter.enhance),
               ),
               ListTile(
                 leading: const Icon(Icons.filter_b_and_w),
-                title: const Text('أبيض وأسود'),
-                subtitle: const Text('مظهر ماسح ضوئي تقليدي'),
+                title: const Text('تحسين تباين قوي'),
+                subtitle: const Text('وضوح أعلى للنصوص في الإضاءة الجيدة'),
                 onTap: () => Navigator.pop(sheetContext, docscan.ScanFilter.blackWhite),
               ),
               ListTile(
                 leading: const Icon(Icons.image_outlined),
-                title: const Text('بدون تحسين'),
-                subtitle: const Text('قص وتصحيح المنظور فقط'),
+                title: const Text('ألوان أصلية'),
+                subtitle: const Text('قص وتصحيح المنظور دون تغيير الألوان'),
                 onTap: () => Navigator.pop(sheetContext, docscan.ScanFilter.none),
               ),
               const SizedBox(height: 8),
@@ -67,7 +67,7 @@ replacement = r"""  Future<docscan.ScanFilter> _chooseScanFilter() async {
         ),
       ),
     );
-    return selected ?? docscan.ScanFilter.magicColor;
+    return selected ?? docscan.ScanFilter.enhance;
   }
 
   Future<void> _addImages() async {
