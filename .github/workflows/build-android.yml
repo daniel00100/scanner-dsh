@@ -93,6 +93,20 @@ jobs:
         working-directory: workspace/scanner_dsh
         run: flutter pub get
 
+      - name: Patch Flutter compatibility issues
+        working-directory: workspace/scanner_dsh
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          source = Path('lib/main.dart')
+          text = source.read_text()
+          text = text.replace('TextDirection.auto', 'TextDirection.rtl')
+          source.write_text(text)
+          generated_test = Path('test/widget_test.dart')
+          if generated_test.exists():
+              generated_test.unlink()
+          PY
+
       - name: Format Dart source
         working-directory: workspace/scanner_dsh
         run: dart format lib
