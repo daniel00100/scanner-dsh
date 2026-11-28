@@ -57,7 +57,7 @@ replacement = r"""
                 leading: const Icon(Icons.filter_b_and_w),
                 title: const Text('أبيض وأسود'),
                 subtitle: const Text('مظهر ماسح ضوئي تقليدي'),
-                onTap: () => Navigator.pop(sheetDontext, docscan.ScanFilter.blackWhite),
+                onTap: () => Navigator.pop(sheetContext, docscan.ScanFilter.blackWhite),
               ),
               ListTile(
                 leading: const Icon(Icons.tune),
