@@ -76,6 +76,40 @@ jobs:
                   1,
               )
           manifest.write_text(text)
+
+          # Keep the fixed build installable next to the previous APK so its
+          # private app data is not deleted by an uninstall/signature change.
+          if gradle.suffix == ".kts":
+              text = gradle.read_text()
+              text, app_count = re.subn(
+                  r'applicationId\\s*=\\s*"[^"]+"',
+                  'applicationId = "com.sharfeid.scanner_dsh_fixed"',
+                  text,
+                  count=1,
+              )
+          else:
+              text = gradle.read_text()
+              text, app_count = re.subn(
+                  r'applicationId\\s+["\\'][^"\\']+["\\']',
+                  'applicationId "com.sharfeid.scanner_dsh_fixed"',
+                  text,
+                  count=1,
+              )
+          if app_count != 1:
+              raise SystemExit("Could not set the parallel-install package ID")
+          gradle.write_text(text)
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          text = manifest.read_text()
+          text, label_count = re.subn(
+              r'android:label="[^"]+"',
+              'android:label="scanner DSH - Fixed"',
+              text,
+              count=1,
+          )
+          if label_count != 1:
+              raise SystemExit("Could not set the fixed app launcher label")
+          manifest.write_text(text)
           PY
 
       - name: Download offline Arabic and English OCR models
