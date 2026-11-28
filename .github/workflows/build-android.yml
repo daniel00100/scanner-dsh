@@ -48,24 +48,28 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           import re
+
           gradle = Path("android/app/build.gradle.kts")
           if gradle.exists():
               text = gradle.read_text()
-              text, count = re.subn(r"minSdk = [^\\n]+", "minSdk = 24", text, count=1)
-              if count == 0:
-                  raise SystemExit("Could not set Android minSdk")
-              gradle.write_text(text)
+              text, count = re.subn(r"minSdk *=.*", "minSdk = 24", text, count=1)
           else:
               gradle = Path("android/app/build.gradle")
               text = gradle.read_text()
-              text, count = re.subn(r"minSdkVersion\\s+[^\\s]+", "minSdkVersion 24", text, count=1)
-              if count == 0:
-                  raise SystemExit("Could not set Android minSdk")
-              gradle.write_text(text)
+              text, count = re.subn(r"minSdkVersion .*", "minSdkVersion 24", text, count=1)
+          if count != 1:
+              raise SystemExit("Could not set Android minSdk to 24")
+          gradle.write_text(text)
+
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           text = manifest.read_text()
           if "android.permission.CAMERA" not in text:
-              text = text.replace("<application", '    <uses-permission android:name="android.permission.CAMERA" />\\n    <application', 1)
+              text = text.replace(
+                  "<application",
+                  """    <uses-permission android:name="android.permission.CAMERA" />
+              <application""",
+                  1,
+              )
           manifest.write_text(text)
           PY
 
