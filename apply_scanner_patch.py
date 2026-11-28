@@ -268,7 +268,7 @@ replacement = r"""
       if (added.isNotEmpty && manualCrops == 0) {
         _toast('|color|');
       } else if (added.isNotEmpty) {
-        _toast('تمب معالجة ${added.length} صفحة. تعذر الكشف التلقائي في $manualCrops صورة؛ تم فتح القص اليدوي، و${filterOnly} صورة اكتفت بتحسين السكان دون قص تلقائي.');
+        _toast('تمت معالجة ${added.length} صفحة. تعذر الكشف التلقائي في $manualCrops صورة؛ تم فتح القص اليدوي، و${filterOnly} صورة اكتفت بتحسين السكان دون قص تلقائي.');
       }
     } catch (e) {
       _toast('تعذّر استيراد الصور ومعالجتها: $e');
@@ -283,7 +283,7 @@ source = source[:start] + replacement + source[end:]
 if "import 'dart:typed_data';" not in source:
     source = source.replace("import 'dart:io';\n", "import 'dart:io';\nimport 'dart:typed_data';\n", 1)
 
-source = source.replace("applicationVersion: '1.4.2', "applicationVersion: '1.7.1')
+source = source.replace("applicationVersion: '1.4.2'", "applicationVersion: '1.7.1'")
 source = source.replace("استيراد مع قص وتحسين", "استيراد الصور - سكان تلقائي")
 
 main_file.write_text(source, encoding="utf-8")
