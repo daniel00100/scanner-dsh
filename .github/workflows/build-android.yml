@@ -82,7 +82,7 @@ jobs:
           if gradle.suffix == ".kts":
               text = gradle.read_text()
               text, app_count = re.subn(
-                  r'applicationId\\s*=\\s*"[^"]+"',
+                  r'applicationId\s*=\s*"[^"]+"',
                   'applicationId = "com.sharfeid.scanner_dsh_fixed"',
                   text,
                   count=1,
@@ -90,7 +90,7 @@ jobs:
           else:
               text = gradle.read_text()
               text, app_count = re.subn(
-                  r'applicationId\\s+["\\'][^"\\']+["\\']',
+                  r'applicationId\s+"[^"]+"',
                   'applicationId "com.sharfeid.scanner_dsh_fixed"',
                   text,
                   count=1,
