@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - "scanner-source-v2.part*.b64"
+      - "apply_scanner_patch.py"
       - ".github/workflows/build-android.yml"
 
 permissions:
